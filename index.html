@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- 【得分点 1】：清晰的页面标题 -->
-    <title>AI多轮对话助手</title>
+    <title> AI多轮对话助手 </title>
     <style>
         :root {
             --surface-color: #ffffff;
@@ -73,7 +72,7 @@
         }
         .btn.primary:hover { background-color: #d2e3fc; }
 
-        /* 【得分点 5】：模型回复显示区 */
+        /* 模型回复显示区 */
         #chat-container {
             flex-grow: 1;
             width: 100%;
@@ -86,7 +85,7 @@
             gap: 32px;
         }
 
-        /* 【得分点 1】：使用说明区块 (Gemini 欢迎页风格) */
+        /* 使用说明区块 */
         .welcome-screen {
             text-align: center;
             margin-top: 40px;
@@ -134,7 +133,6 @@
             color: var(--text-primary);
         }
 
-        /* 【得分点 7】：错误提示特定样式 */
         .message-wrapper.error .content {
             color: var(--error-color);
             background-color: #fce8e6;
@@ -167,7 +165,6 @@
             box-shadow: 0 2px 6px rgba(0,0,0,0.05);
         }
 
-        /* 【得分点 3】：用户输入区 */
         textarea {
             flex-grow: 1;
             background: transparent;
@@ -183,7 +180,6 @@
             color: var(--text-primary);
         }
 
-        /* 【得分点 4】：生成按钮 */
         .send-btn {
             background: none;
             border: none;
@@ -218,7 +214,6 @@
             max-width: 400px;
         }
 
-        /* 【得分点 2】：API Key 输入框 */
         .modal-content input {
             width: 100%;
             padding: 14px;
@@ -242,7 +237,6 @@
             font-weight: 500;
         }
 
-        /* 【得分点 6】：加载中提示 */
         .loading-text {
             color: var(--accent-color);
             font-size: 0.9rem;
@@ -259,28 +253,23 @@
 </head>
 <body>
 
-    <!-- 弹窗设置区 -->
     <div id="api-modal">
         <div class="modal-content">
             <h3 style="margin-top:0;">配置 API Key</h3>
             <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0;">由于本项目为纯前端结构，请填入阿里云百炼的 API Key。密钥仅保留在本地浏览器缓存中。</p>
-            <!-- 满足要求2：API Key 输入框 -->
             <input type="password" id="modal-api-key" placeholder="请输入 sk- 开头的 API Key">
             <button class="modal-btn" onclick="saveApiKey()">保存并开始</button>
         </div>
     </div>
 
-    <!-- 顶部导航 -->
     <div class="header">
         <div class="header-title">Sparkle AI</div>
         <div class="header-actions">
             <button class="btn" onclick="openSettings()">⚙️ API设置</button>
-            <!-- 【得分点 8】：清空对话或重新开始按钮 -->
             <button class="btn primary" onclick="startNewChat()">➕ 新对话</button>
         </div>
     </div>
 
-    <!-- 核心回复显示区 -->
     <div id="chat-container">
         <!-- 初始状态显示使用说明 -->
         <div id="welcome-screen" class="welcome-screen">
@@ -291,22 +280,17 @@
                     <li>首次使用请点击右上角「API设置」配置您的密钥。</li>
                     <li>在下方输入框中提问，按 <b>Enter</b> 键发送，<b>Shift + Enter</b> 换行。</li>
                     <li><b>多轮对话支持：</b>系统会自动记录本轮会话的历史上下文。</li>
+                    <li><b>记录持久化：</b>刷新页面不会丢失当前的对话进度。</li>
                     <li>点击右上角「新对话」可清空历史记忆，开启全新话题。</li>
                 </ol>
             </div>
         </div>
     </div>
 
-    <!-- 底部输入区 -->
     <div class="input-wrapper">
-        <!-- 满足要求6：加载中提示 -->
         <div id="loading-indicator" class="loading-text">✨ 模型正在思考中，请稍候...</div>
-
         <div class="input-box">
-            <!-- 满足要求3：用户输入区 -->
             <textarea id="user-input" placeholder="输入您的问题..." oninput="autoResize(this)" onkeydown="checkEnter(event)"></textarea>
-
-            <!-- 满足要求4：生成按钮 -->
             <button id="send-btn" class="send-btn" onclick="sendMessage()" title="发送">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
@@ -316,34 +300,71 @@
     </div>
 
     <script>
-        // 【核心考点】：多轮对话上下文状态管理
+        // 定义存储 Key 常量
+        const HISTORY_STORAGE_KEY = 'sparkle_ai_chat_history';
+
         let chatHistory = [];
         const systemPrompt = {"role": "system", "content": "你是一个有用的 AI 助手。"};
 
-        // 初始化页面
+        // 页面加载时：先检查 Key，再尝试恢复聊天记录
         document.addEventListener('DOMContentLoaded', () => {
-            initChat();
+            loadHistory(); // 加载历史记录
+
             const savedKey = localStorage.getItem('aliyun_api_key');
             if (!savedKey) {
                 openSettings();
             }
         });
 
+        // 将当前对话保存到本地缓存
+        function saveHistoryToLocal() {
+            localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(chatHistory));
+        }
+
+        // 从本地缓存读取对话并恢复界面
+        function loadHistory() {
+            const savedData = localStorage.getItem(HISTORY_STORAGE_KEY);
+            if (savedData) {
+                try {
+                    chatHistory = JSON.parse(savedData);
+                    // 如果记录里除了 system 设定外还有实际对话
+                    if (chatHistory.length > 1) {
+                        document.getElementById('welcome-screen').style.display = 'none';
+
+                        // 遍历数组，跳过第0个(system)，把消息渲染到屏幕上
+                        for (let i = 1; i < chatHistory.length; i++) {
+                            const msg = chatHistory[i];
+                            // openai 格式的返回中，AI 叫 assistant，界面样式类名叫 bot
+                            const roleClass = msg.role === 'assistant' ? 'bot' : 'user';
+                            appendMessage(roleClass, msg.content);
+                        }
+                        return; // 成功恢复记录后直接结束函数
+                    }
+                } catch (e) {
+                    console.error("解析历史记录失败，已重置", e);
+                }
+            }
+            // 如果没有记录或解析失败，走默认初始化
+            initChat();
+        }
+
         // 初始化/清空对话
         function initChat() {
-            // 清空上下文数组，仅保留 System 设定
             chatHistory = [systemPrompt];
 
-            // 清空屏幕内容，仅显示欢迎说明页
+            // 清理本地记录，防止残留
+            localStorage.removeItem(HISTORY_STORAGE_KEY);
+
+            // 重置 UI，只保留欢迎页
             const container = document.getElementById('chat-container');
             const welcomeHtml = document.getElementById('welcome-screen').outerHTML;
             container.innerHTML = welcomeHtml;
             document.getElementById('welcome-screen').style.display = 'block';
         }
 
-        // 【得分点 8】：触发清空对话功能
+        // 触发清空对话功能
         function startNewChat() {
-            if(chatHistory.length > 1) { // 如果已经有对话记录才提示
+            if(chatHistory.length > 1) {
                 if(confirm('确定要清空当前对话历史并开启新对话吗？')) {
                     initChat();
                 }
@@ -380,10 +401,8 @@
             }
         }
 
-        // 渲染消息 UI 气泡
         function appendMessage(role, text) {
             const container = document.getElementById('chat-container');
-            // 如果发出了第一条消息，隐藏欢迎说明
             const welcomeScreen = document.getElementById('welcome-screen');
             if(welcomeScreen) welcomeScreen.style.display = 'none';
 
@@ -406,7 +425,6 @@
             container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
         }
 
-        // 核心发送逻辑
         async function sendMessage() {
             const inputField = document.getElementById('user-input');
             const sendBtn = document.getElementById('send-btn');
@@ -420,17 +438,17 @@
                 return;
             }
 
-            // 1. 用户提问上屏，并将其推入历史数组记录
+            // 1. 记录用户提问
             appendMessage('user', text);
             chatHistory.push({"role": "user", "content": text});
+            saveHistoryToLocal(); // 同步保存到本地
 
             inputField.value = '';
             inputField.style.height = 'auto';
             sendBtn.disabled = true;
-            loading.style.display = 'block'; // 显示加载中
+            loading.style.display = 'block';
 
             try {
-                // 【核心要求】：调用 qwen3.6-plus 模型
                 const API_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
 
                 const response = await fetch(API_URL, {
@@ -441,7 +459,7 @@
                     },
                     body: JSON.stringify({
                         model: "qwen3.6-plus",
-                        messages: chatHistory // 每次请求携带着完整的 chatHistory 数组，实现多轮对话
+                        messages: chatHistory
                     })
                 });
 
@@ -459,20 +477,21 @@
                     throw new Error("模型返回了空数据");
                 }
 
-                // 2. 模型回复上屏，并将 AI 的回答推入历史数组
+                // 2. 记录 AI 回复
                 appendMessage('bot', replyText);
                 chatHistory.push({"role": "assistant", "content": replyText});
+                saveHistoryToLocal(); // 【核心修改点】：同步保存到本地
 
             } catch (error) {
                 console.error('API 请求出错:', error);
-                // 【得分点 7】：专属的错误提示 UI 渲染
                 appendMessage('error', `⚠️ 发生错误：${error.message}\n建议：请检查右上角「API设置」中的密钥是否正确，或尝试点击「新对话」重置上下文。`);
 
-                // 异常处理：因为请求失败了，模型没看到这句话，所以要从历史记录中把刚才用户发的话踢出去，避免破坏后续请求
+                // 如果出错，撤销用户的提问记录，并同步到缓存
                 chatHistory.pop();
+                saveHistoryToLocal();
             } finally {
                 sendBtn.disabled = false;
-                loading.style.display = 'none'; // 隐藏加载中
+                loading.style.display = 'none';
                 inputField.focus();
             }
         }
